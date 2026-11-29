@@ -79,7 +79,11 @@
         <div>
             @if($category->description)
             <div style="background:#fff; border:1px solid #E2E8F0; border-radius:10px; padding:24px; margin-bottom:28px; font-size:14px; color:#334155; line-height:1.7;">
-                {!! nl2br(e($category->description)) !!}
+                @if(strip_tags($category->description) !== $category->description)
+                    {!! $category->description !!}
+                @else
+                    {!! nl2br(e($category->description)) !!}
+                @endif
             </div>
             @endif
 
