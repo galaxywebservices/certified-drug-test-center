@@ -1,6 +1,45 @@
 @extends('layouts.main')
 
 @section('content')
+<style>
+    .faq-accordion-item {
+        background: #fff;
+        border: 1px solid #E2E8F0;
+        border-radius: 8px;
+        margin-bottom: 12px;
+        overflow: hidden;
+    }
+    .faq-accordion-item summary {
+        padding: 16px 20px;
+        font-weight: 700;
+        color: #0B2545;
+        cursor: pointer;
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        list-style: none;
+        font-size: 15px;
+    }
+    .faq-accordion-item summary::-webkit-details-marker { display: none; }
+    .faq-accordion-item summary::after {
+        content: '+';
+        font-size: 18px;
+        font-weight: 800;
+        color: #C1121F;
+    }
+    .faq-accordion-item[open] summary::after {
+        content: '−';
+    }
+    .faq-accordion-body {
+        padding: 0 20px 18px;
+        font-size: 14px;
+        color: #334155;
+        line-height: 1.7;
+        border-top: 1px solid #F1F5F9;
+        margin-top: 4px;
+        padding-top: 14px;
+    }
+</style>
 <div class="city-hero-bar">
     <div class="container">
         <nav class="breadcrumbs" aria-label="Breadcrumb" style="display:flex; gap:8px; font-size:13px; color:#94A3B8; margin-bottom:12px;">
@@ -165,12 +204,12 @@
         </div>
     </div>
     @else
-    <!-- Standard 3-Step Walkthrough for locations without custom content -->
-    <div style="background:#F8FAFC; border:1px solid #E2E8F0; border-radius:10px; padding:28px; margin-top:20px; margin-bottom:40px;">
-        <h3 style="font-size:18px; font-weight:800; color:#0B2545; margin-bottom:14px;">
-            How Drug Testing Works in {{ $cityName }}
-        </h3>
-        <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(220px, 1fr)); gap:16px; font-size:13px; color:#334155; line-height:1.6;">
+    <!-- Standard 3-Step Walkthrough + State Compliance & FAQ Block for locations without custom content -->
+    <div style="background:#F8FAFC; border:1px solid #E2E8F0; border-radius:10px; padding:28px; margin-top:20px; margin-bottom:28px;">
+        <h2 style="font-size:20px; font-weight:800; color:#0B2545; margin-bottom:14px;">
+            How Drug Testing Works in {{ $cityName }}, {{ $state->abbr }}
+        </h2>
+        <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(220px, 1fr)); gap:16px; font-size:13.5px; color:#334155; line-height:1.6;">
             <div>
                 <strong style="color:#C1121F; display:block; margin-bottom:4px;">Step 1: Order Online or Call</strong>
                 Choose your test and register online or call (800) 985-4339. Testing centers do not take payment on-site.
@@ -181,10 +220,37 @@
             </div>
             <div>
                 <strong style="color:#C1121F; display:block; margin-bottom:4px;">Step 3: Complete Testing</strong>
-                Visit the certified collection center with your donor pass and photo ID. Negative results are typically available within 24–48 hours.
+                Visit one of {{ $locations->count() }} certified {{ \Illuminate\Support\Str::plural('collection site', $locations->count()) }} in {{ $cityName }} with your donor pass and photo ID. Lab urine results typically report in 24–48 hours; hair follicle tests take 3–5 business days.
             </div>
         </div>
+
+        <div style="margin-top:20px; padding-top:18px; border-top:1px solid #E2E8F0; font-size:13.5px; color:#334155; line-height:1.7;">
+            <strong style="color:#0B2545; display:block; margin-bottom:6px;">{{ $state->name }} Testing Compliance &amp; Laboratory Standards</strong>
+            @if(!empty($state->testing_laws_summary))
+                {{ strip_tags($state->testing_laws_summary) }}
+            @else
+                Drug and alcohol testing in {{ $cityName }}, {{ $state->name }} is performed through SAMHSA-certified Quest Diagnostics, Labcorp, and affiliated collection facilities. All DOT-regulated tests follow 49 CFR Part 40 chain-of-custody procedures with Medical Review Officer (MRO) verification.
+            @endif
+        </div>
     </div>
+
+    @if(!empty($cityFaqs))
+    <div style="margin-bottom:40px;">
+        <h2 style="font-size:22px; font-weight:800; color:#0B2545; margin-bottom:14px;">
+            Frequently Asked Questions About Drug Testing in {{ $cityName }}, {{ $state->abbr }}
+        </h2>
+        <div class="faq-accordion-group">
+            @foreach($cityFaqs as $faq)
+            <details class="faq-accordion-item" {{ $loop->first ? 'open' : '' }}>
+                <summary>{{ $faq['question'] }}</summary>
+                <div class="faq-accordion-body">
+                    {{ $faq['answer'] }}
+                </div>
+            </details>
+            @endforeach
+        </div>
+    </div>
+    @endif
     @endif
 
     @if(isset($siblingCities) && $siblingCities->isNotEmpty())
@@ -211,7 +277,12 @@
                onmouseover="this.style.borderColor='#0B2545'; this.style.color='#C1121F'; this.style.backgroundColor='#F8FAFC';"
                onmouseout="this.style.borderColor='#E2E8F0'; this.style.color='#0B2545'; this.style.backgroundColor='#fff';">
                 <span>{{ $sibling->name }} Drug Testing</span>
-                <span style="color:#94A3B8; font-size:13px;">&rarr;</span>
+                <span style="color:#64748B; font-size:12px; font-weight:600; white-space:nowrap;">
+                    @if(isset($sibling->distance_miles) && $sibling->distance_miles < 9999)
+                        {{ number_format($sibling->distance_miles, 1) }} mi
+                    @endif
+                    &rarr;
+                </span>
             </a>
             @endforeach
         </div>

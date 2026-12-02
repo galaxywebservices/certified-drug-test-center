@@ -188,32 +188,57 @@ class LocationController extends Controller
         $baseTitle = $isChainRoute ? 'Certified Drug Test Centers' : 'Locations';
         $canonicalUrl = rtrim(url($baseRoutePrefix . '/' . $state->slug . '/' . $citySlug), '/');
 
-        // Automate Sibling Linking: Filter out county records and sort eligible sibling cities by Haversine distance
-        $candidateSiblings = City::join('pseo_eligible_cities', 'cities.id', '=', 'pseo_eligible_cities.city_id')
-            ->where('cities.state_id', $state->id)
-            ->where('cities.is_active', true)
-            ->where('pseo_eligible_cities.is_eligible', true)
-            ->where('cities.name', 'NOT LIKE', '%County%')
-            ->whereNotIn('cities.slug', ['coconino', 'north-pinal'])
-            ->when($city, fn($q) => $q->where('cities.id', '!=', $city->id))
-            ->select('cities.id', 'cities.name', 'cities.slug', 'cities.state_id')
+        // Automate Sibling Linking: Sort all active state cities (cities table + active clinic cities) by Haversine distance
+        $stateCities = City::where('state_id', $state->id)
+            ->where('is_active', true)
+            ->where('name', 'NOT LIKE', '%County%')
+            ->whereNotIn('slug', ['coconino', 'north-pinal'])
+            ->when($city, fn($q) => $q->where('id', '!=', $city->id))
+            ->select('id', 'name', 'slug', 'state_id')
             ->get();
+
+        $stateLocationsByCity = Location::where('state', $state->abbr)
+            ->where('is_active', true)
+            ->whereNotNull('lat')
+            ->whereNotNull('lng')
+            ->get(['city', 'lat', 'lng'])
+            ->groupBy(fn($l) => strtolower(trim($l->city)));
+
+        $currentCityKey = strtolower(trim($cityName));
+        $candidateMap = [];
+
+        foreach ($stateCities as $sc) {
+            $key = strtolower(trim($sc->name));
+            if ($key === $currentCityKey || $key === '') {
+                continue;
+            }
+            $candidateMap[$key] = $sc;
+        }
+
+        foreach ($stateLocationsByCity as $key => $locGroup) {
+            if ($key === $currentCityKey || $key === '' || str_contains($key, 'county')) {
+                continue;
+            }
+            if (!isset($candidateMap[$key])) {
+                $rawCityName = trim($locGroup->first()->city);
+                $candidateMap[$key] = (object) [
+                    'id' => null,
+                    'name' => $rawCityName,
+                    'slug' => \Illuminate\Support\Str::slug($rawCityName),
+                    'state_id' => $state->id,
+                ];
+            }
+        }
+
+        $candidateSiblings = collect(array_values($candidateMap));
 
         $refLoc = $locations->first(fn($l) => !empty($l->lat) && !empty($l->lng));
         if ($refLoc && $candidateSiblings->isNotEmpty()) {
             $lat1 = (float)$refLoc->lat;
             $lon1 = (float)$refLoc->lng;
 
-            $siblingNames = $candidateSiblings->pluck('name')->toArray();
-            $siblingLocations = Location::where('state', $state->abbr)
-                ->whereIn('city', $siblingNames)
-                ->whereNotNull('lat')
-                ->whereNotNull('lng')
-                ->get(['city', 'lat', 'lng'])
-                ->groupBy(fn($l) => strtolower($l->city));
-
-            $siblingCities = $candidateSiblings->map(function ($sib) use ($lat1, $lon1, $siblingLocations) {
-                $cLoc = $siblingLocations->get(strtolower($sib->name))?->first();
+            $siblingCities = $candidateSiblings->map(function ($sib) use ($lat1, $lon1, $stateLocationsByCity) {
+                $cLoc = $stateLocationsByCity->get(strtolower(trim($sib->name)))?->first();
                 if ($cLoc) {
                     $lat2 = (float)$cLoc->lat;
                     $lon2 = (float)$cLoc->lng;
@@ -223,7 +248,10 @@ class LocationController extends Controller
                     $sib->distance_miles = 9999;
                 }
                 return $sib;
-            })->sortBy('distance_miles')->take(10)->values();
+            })->filter(fn($sib) => $sib->distance_miles < 9999)
+              ->sortBy('distance_miles')
+              ->take(10)
+              ->values();
         } else {
             $siblingCities = $candidateSiblings->sortBy('name')->take(10)->values();
         }
@@ -281,6 +309,56 @@ class LocationController extends Controller
             ['name' => $cityName, 'url' => $canonicalUrl],
         ];
 
+        // Default FAQ + FAQPage schema for cities without custom content
+        $cityFaqs = [];
+        $faqEntities = [];
+        if (empty($city?->content)) {
+            $siteCount = $locations->count();
+            $siteLabel = $siteCount === 1 ? '1 certified collection site' : "{$siteCount} certified collection sites";
+            $zipNote = !empty($coveredZipsString) ? " covering ZIP codes {$coveredZipsString}" : '';
+            $stateComplianceNote = !empty($state->testing_laws_summary)
+                ? strip_tags($state->testing_laws_summary)
+                : "Workplace and personal drug testing in {$state->name} follows federal SAMHSA laboratory standards, Medical Review Officer (MRO) verification, and 49 CFR Part 40 rules for DOT-regulated employers.";
+
+            $cityFaqs = [
+                [
+                    'question' => "Where can I get a drug test in {$cityName}, {$state->abbr}?",
+                    'answer' => "Certified Drug Test Centers provides access to {$siteLabel} in and near {$cityName}, {$state->abbr}{$zipNote}, including Quest Diagnostics, Labcorp, and affiliated collection facilities. Locations open as early as {$earliestOpen}. You must register online or call (800) 985-4339 first to receive your electronic Donor Pass before visiting a site.",
+                ],
+                [
+                    'question' => "Can I get a same-day drug test in {$cityName}, {$state->abbr}?",
+                    'answer' => "Yes. Same-day collection is available at most participating {$cityName} testing centers once you complete your order online or by phone. Your electronic Donor Registration Pass is sent immediately via email or text so you can proceed to your selected collection facility.",
+                ],
+                [
+                    'question' => "How long do drug test results take in {$cityName}?",
+                    'answer' => "Turnaround times depend on the specimen type: instant rapid urine screens provide same-day screening results, standard laboratory urine and oral fluid tests typically report within 24–48 hours with MRO review, and hair follicle drug tests take 3–5 business days for laboratory analysis and verification.",
+                ],
+                [
+                    'question' => "Do {$cityName} testing centers offer DOT drug and alcohol testing?",
+                    'answer' => "Yes. Our {$cityName}, {$state->abbr} collection network performs 49 CFR Part 40 DOT-compliant urine drug tests and breath alcohol tests for FMCSA, FAA, FTA, FRA, PHMSA, and USCG regulated employers and CDL drivers, including pre-employment, random, post-accident, and return-to-duty testing.",
+                ],
+                [
+                    'question' => "What do I need to bring to my drug test in {$cityName}?",
+                    'answer' => "Bring a valid government-issued photo ID (such as a driver's license or passport) and your electronic Donor Registration Pass containing your barcode and order number. Collection sites do not accept payment on-site—all orders must be placed in advance online or at (800) 985-4339.",
+                ],
+                [
+                    'question' => "What drug testing compliance rules apply in {$state->name}?",
+                    'answer' => $stateComplianceNote,
+                ],
+            ];
+
+            foreach ($cityFaqs as $faq) {
+                $faqEntities[] = [
+                    '@type' => 'Question',
+                    'name' => $faq['question'],
+                    'acceptedAnswer' => [
+                        '@type' => 'Answer',
+                        'text' => $faq['answer'],
+                    ],
+                ];
+            }
+        }
+
         return view('locations.city', compact(
             'state',
             'city',
@@ -296,6 +374,8 @@ class LocationController extends Controller
             'weekendOr24Count',
             'has24Hrs',
             'siblingCities',
+            'cityFaqs',
+            'faqEntities',
             'isChainRoute',
             'baseRoutePrefix',
             'baseTitle',

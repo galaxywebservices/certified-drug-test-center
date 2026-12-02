@@ -117,7 +117,7 @@
     <!-- Structured Data (JSON-LD) for 100% SEO Dominance -->
     @php
         ini_set('serialize_precision', -1);
-        $faqEntities = [];
+        $faqEntities = $faqEntities ?? [];
         if (isset($faqs) && count($faqs)) {
             foreach ($faqs as $f) {
                 $faqEntities[] = [
@@ -159,14 +159,6 @@
                             'name' => 'United States',
                         ],
                         'description' => 'Nationwide provider of employer, DOT-regulated, court-ordered, and personal drug and alcohol testing services.',
-                        'aggregateRating' => [
-                            '@type' => 'AggregateRating',
-                            'ratingValue' => '4.9',
-                            'bestRating' => '5',
-                            'worstRating' => '1',
-                            'ratingCount' => '4850',
-                            'reviewCount' => '4850',
-                        ],
                     ],
                     [
                         '@type' => 'WebSite',
@@ -178,7 +170,7 @@
                         ],
                         'potentialAction' => [
                             '@type' => 'SearchAction',
-                            'target' => url('/') . '?zip={search_term_string}',
+                            'target' => rtrim(url('/'), '/') . '/?zip={search_term_string}',
                             'query-input' => 'required name=search_term_string',
                         ],
                     ],
@@ -855,6 +847,7 @@
          Accessible Native HTML5 Dialog: Global Test & Substance Search Modal (Cmd+K)
          ========================================================================== -->
     <dialog id="globalSearchModal" class="search-dialog" aria-labelledby="globalSearchTitle">
+        <h2 id="globalSearchTitle" style="position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0;">Search Drug Tests and Substances</h2>
         <div class="search-modal-header">
             <div class="search-input-wrap">
                 <svg class="search-input-icon" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"></path></svg>
