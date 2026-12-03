@@ -140,7 +140,8 @@ class SitemapArchitectureTest extends TestCase
         $this->assertStringNotContainsString('127.0.0.1', $content);
         $this->assertStringNotContainsString('8001', $content);
         $this->assertStringContainsString('Sitemap: https://certifieddrugtestingcenters.com/sitemap.xml', $content);
-        $this->assertStringContainsString('Disallow: /checkout', $content);
+        // /checkout uses <meta name="robots" content="noindex, follow"> instead of robots.txt Disallow
+        $this->assertStringNotContainsString('Disallow: /checkout', $content);
         $this->assertStringContainsString('Disallow: /track-order', $content);
         $this->assertStringContainsString('Disallow: /*?zip=', $content);
     }

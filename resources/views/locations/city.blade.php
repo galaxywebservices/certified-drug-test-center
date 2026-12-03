@@ -94,7 +94,7 @@
                 </div>
 
                 <div style="display:flex; gap:10px; flex-wrap:wrap; align-items:center;">
-                    <a href="{{ route('checkout.index', ['location_id' => $loc->id]) }}" class="btn btn-primary btn-sm">
+                    <a href="{{ route('checkout.index', ['location_id' => $loc->id]) }}" rel="nofollow" class="btn btn-primary btn-sm">
                         Schedule Test at This Center &rarr;
                     </a>
                     <a href="tel:18009854339" class="btn btn-navy btn-sm" style="background:#0B2545; color:#fff; border-color:#0B2545; display:inline-flex; align-items:center; gap:6px;">

@@ -430,7 +430,7 @@
 
             <!-- Top Right Fast Action Box -->
             <div class="fast-action-card">
-                <a href="{{ route('checkout.index', ['location_id' => $location->id]) }}" class="btn-schedule">
+                <a href="{{ route('checkout.index', ['location_id' => $location->id]) }}" rel="nofollow" class="btn-schedule">
                     <span>Order Test &amp; Get Donor Pass &rarr;</span>
                 </a>
                 <div class="directions-btn-group">
@@ -586,7 +586,7 @@
                         </div>
                         <div style="display:flex; align-items:center; gap:14px;">
                             <div class="book-test-price">${{ number_format($p->price, 2) }}</div>
-                            <a href="{{ route('checkout.index', ['product_id' => $p->id, 'location_id' => $location->id]) }}" class="btn btn-primary btn-sm" style="white-space:nowrap;">
+                            <a href="{{ route('checkout.index', ['product_id' => $p->id, 'location_id' => $location->id]) }}" rel="nofollow" class="btn btn-primary btn-sm" style="white-space:nowrap;">
                                 Select Test &rarr;
                             </a>
                         </div>
@@ -595,7 +595,7 @@
                 </div>
 
                 <div style="text-align:center; margin-top:20px;">
-                    <a href="{{ route('checkout.index', ['location_id' => $location->id]) }}" class="btn btn-outline">
+                    <a href="{{ route('checkout.index', ['location_id' => $location->id]) }}" rel="nofollow" class="btn btn-outline">
                         View All 123+ Testing Panels for This Location &rarr;
                     </a>
                 </div>

@@ -575,7 +575,7 @@
                         </div>
 
                         <div class="lab-card-actions">
-                            <a href="{{ route('checkout.index', ['location_id' => $loc->id]) }}" class="btn-card-schedule">
+                            <a href="{{ route('checkout.index', ['location_id' => $loc->id]) }}" rel="nofollow" class="btn-card-schedule">
                                 Order Online
                             </a>
                             <a href="tel:18009854339" class="btn-card-call" title="Call (800)-985-4339">
